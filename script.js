@@ -4599,6 +4599,7 @@ document.addEventListener("keydown", event => {
 
 function init() {
 
+
   clearCharacters();
 
   updateEvidence();
@@ -5137,5 +5138,184 @@ function evaluateReport(report) {
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) autoSave();
   });
+
+})();
+
+/* =========================================
+   31. 跳過劇情
+========================================= */
+
+
+/* =========================================
+   V5.4.5｜劇情快轉系統
+========================================= */
+
+(() => {
+  if (document.getElementById("skip-story-btn")) return;
+
+  const button = document.createElement("button");
+
+  button.id = "skip-story-btn";
+  button.type = "button";
+  button.className = "small-button";
+  button.textContent = "快轉";
+  button.title = "前往下一個選擇或調查任務";
+
+  DOM.saveBtn.before(button);
+
+  const checkpoints = new Set([
+    "phone",
+    "locations",
+    "police_law",
+    "board_intro"
+  ]);
+
+  let pendingScene = null;
+
+  function canSkip() {
+    const scene = STORY[state.scene];
+
+    return currentScreen === "game" &&
+      !!scene &&
+      !sceneLoading &&
+      !checkpoints.has(state.scene) &&
+      !scene.ending &&
+      !DOM.choices.childElementCount &&
+      !DOM.nextBtn.hidden &&
+      DOM.evidencePanel.hidden;
+  }
+
+  function updateButton() {
+    button.disabled = !canSkip();
+  }
+
+  // 到達選項時，顯示完整文字及選項
+
+  const originalShowLine = showLine;
+
+  showLine = function (...args) {
+
+    originalShowLine(...args);
+
+    if (pendingScene !== state.scene) return;
+
+    pendingScene = null;
+
+    const scene = STORY[state.scene];
+
+    if (
+      scene.choices &&
+      state.lineIndex === scene.lines.length - 1
+    ) {
+
+      finishTyping();
+      showChoices(scene.choices);
+
+    }
+  };
+
+  // 返回主選單時取消尚未完成的快轉
+
+  const originalShowScreen = showScreen;
+
+  showScreen = function (screen) {
+
+    if (screen !== "game") {
+      pendingScene = null;
+    }
+
+    originalShowScreen(screen);
+    updateButton();
+
+  };
+
+  // 快轉按鈕
+
+  button.addEventListener("click", () => {
+
+    if (!canSkip()) return;
+
+    let id = state.scene;
+
+    const seen = new Set();
+
+    while (STORY[id] && !seen.has(id)) {
+
+      seen.add(id);
+
+      const scene = STORY[id];
+
+      // 遇到調查任務或結局時停止
+
+      if (checkpoints.has(id) || scene.ending) {
+
+        showScene(id);
+        return;
+
+      }
+
+      // 遇到玩家選項時停止
+
+      if (scene.choices?.length) {
+
+        pendingScene = id;
+
+        const last = scene.lines.length - 1;
+
+        if (id === state.scene) {
+
+          state.lineIndex = last;
+          showLine();
+
+        } else {
+
+          showScene(id, last);
+
+        }
+
+        return;
+
+      }
+
+      if (!scene.next) break;
+
+      // 保留原本的證據及劇情分支
+
+      id = scene.conditionalNext &&
+        state.evidence.includes(
+          scene.conditionalNext.evidence
+        )
+        ? scene.conditionalNext.next
+        : scene.next;
+
+    }
+
+    showToast("目前已無可快轉的劇情");
+
+  });
+
+  // 更新快轉按鈕狀態
+
+  const observer = new MutationObserver(updateButton);
+
+  observer.observe(DOM.chapterTitle, {
+    childList: true
+  });
+
+  observer.observe(DOM.choices, {
+    childList: true
+  });
+
+  observer.observe(DOM.nextBtn, {
+    attributes: true,
+    attributeFilter: ["hidden"]
+  });
+
+  observer.observe(DOM.evidencePanel, {
+    attributes: true,
+    attributeFilter: ["hidden"]
+  });
+
+  updateButton();
 
 })();
