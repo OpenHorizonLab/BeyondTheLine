@@ -2467,3 +2467,15 @@ img {
     transparent 80%
   );
 }
+
+/* B版：案件調查封面 */
+
+#main-menu[data-cover="b"] {
+  background-image: url("場景圖/cover_b.png");
+}
+
+/* C版：主要結局封面 */
+
+#main-menu[data-cover="c"] {
+  background-image: url("場景圖/cover_c.png");
+}
