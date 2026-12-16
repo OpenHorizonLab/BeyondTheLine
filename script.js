@@ -4946,3 +4946,119 @@ function evaluateReport(report) {
   if (report === "balanced" && accurate === 8 && state.support && state.evidence.includes("cctv")) return showScene("ending_good");
   showScene("ending_incomplete");
 }
+
+
+/* =========================================
+   主選單封面解鎖系統
+========================================= */
+
+(() => {
+
+  const menu = document.getElementById("main-menu");
+
+  if (!menu) return;
+
+  const key = "btl_menu_cover_stage_v1";
+
+  const covers = ["a", "b", "c"];
+
+  let stage = 0;
+
+  /* 讀取已解鎖封面 */
+
+  try {
+
+    const saved = Number(localStorage.getItem(key));
+
+    if (
+      Number.isInteger(saved) &&
+      saved >= 0 &&
+      saved <= 2
+    ) {
+      stage = saved;
+    }
+
+  } catch (error) {}
+
+  /* 解鎖並更新封面 */
+
+  function unlock(level) {
+
+    if (level > stage) {
+
+      stage = level;
+
+      try {
+        localStorage.setItem(key, String(stage));
+      } catch (error) {}
+
+    }
+
+    menu.dataset.cover = covers[stage];
+
+  }
+
+  /* 判斷章節進度 */
+
+  function checkChapter(sceneId) {
+
+    const scene = STORY[sceneId];
+
+    if (!scene) return;
+
+    if (
+      /^第[二三四五]章/.test(scene.chapter) ||
+      scene.ending
+    ) {
+      unlock(1);
+    }
+
+  }
+
+  /* 判斷封面解鎖條件 */
+
+  function updateCover() {
+
+    if (currentScreen !== "game") return;
+
+    checkChapter(state.scene);
+
+    const scene = STORY[state.scene];
+
+    if (
+      state.scene === "ending_good" &&
+      scene &&
+      state.lineIndex === scene.lines.length - 1 &&
+      DOM.nextBtn.hidden &&
+      DOM.choices.childElementCount > 0
+    ) {
+      unlock(2);
+    }
+
+  }
+
+  /* 相容原有遊戲存檔 */
+
+  const save = readSave();
+
+  if (save) {
+    checkChapter(save.scene);
+  }
+
+  unlock(stage);
+
+  /* 監測遊戲章節與結局選項 */
+
+  const observer = new MutationObserver(updateCover);
+
+  observer.observe(DOM.chapterTitle, {
+    childList: true,
+    characterData: true,
+    subtree: true
+  });
+
+  observer.observe(DOM.choices, {
+    childList: true
+  });
+
+})();
