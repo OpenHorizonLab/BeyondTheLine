@@ -5063,3 +5063,79 @@ function evaluateReport(report) {
   });
 
 })();
+
+
+/* =========================================
+   V5.4.4 自動儲存系統
+========================================= */
+
+(() => {
+  function autoSave() {
+    if (currentScreen !== "game" || !STORY[state.scene]) return;
+
+    try {
+      localStorage.setItem(CONFIG.saveKey, JSON.stringify({
+        version: 2,
+        scene: state.scene,
+        lineIndex: state.lineIndex,
+        evidence: state.evidence,
+        characters: state.characters,
+        classifications: state.classifications,
+        support: state.support,
+        campusSeen: state.campusSeen || [],
+        phoneMarks: state.phoneMarks || [],
+        phoneVisited: state.phoneVisited || [],
+        phoneDay: state.phoneDay,
+        savedAt: new Date().toISOString()
+      }));
+
+      updateContinueButton();
+
+    } catch (error) {
+      console.warn("自動儲存失敗", error);
+    }
+  }
+
+  const originalShowScene = showScene;
+
+  showScene = function (...args) {
+    originalShowScene(...args);
+    autoSave();
+  };
+
+  const originalShowLine = showLine;
+
+  showLine = function (...args) {
+    originalShowLine(...args);
+    autoSave();
+  };
+
+  const originalRenderPhone = renderPhone;
+
+  renderPhone = function (...args) {
+    originalRenderPhone(...args);
+    state.phoneDay = phoneDay;
+    autoSave();
+  };
+
+  const originalRenderCampus = renderCampus;
+
+  renderCampus = function (...args) {
+    originalRenderCampus(...args);
+    autoSave();
+  };
+
+  const originalShowScreen = showScreen;
+
+  showScreen = function (screen) {
+    if (screen !== "game") autoSave();
+    originalShowScreen(screen);
+  };
+
+  window.addEventListener("pagehide", autoSave);
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) autoSave();
+  });
+
+})();
