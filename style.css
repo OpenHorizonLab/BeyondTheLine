@@ -2441,3 +2441,29 @@ img {
   transform-origin: center top;
   object-position: center top;
 }
+
+/* 主選單封面 */
+
+#main-menu {
+  background-image: url("場景圖/cover_a.png");
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+}
+
+/* 隱藏舊版背景插圖 */
+
+#main-menu .menu-art {
+  display: none;
+}
+
+/* 調整首頁光影 */
+
+#main-menu::after {
+  background: linear-gradient(
+    90deg,
+    rgba(10, 15, 35, 0.65),
+    rgba(10, 15, 35, 0.2) 50%,
+    transparent 80%
+  );
+}
