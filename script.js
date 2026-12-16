@@ -5319,3 +5319,432 @@ function evaluateReport(report) {
   updateButton();
 
 })();
+
+
+/* =========================================
+   V5.4.6｜結局與線索收藏系統
+========================================= */
+
+(() => {
+  const nav = document.querySelector(
+    "#main-menu .menu-actions"
+  );
+
+  if (!nav || document.getElementById("collection-btn")) return;
+
+  const key = "btl_collection_v1";
+
+  const endings = {
+    ending_good: "01｜理解界線",
+    ending_incomplete: "02｜尚待拼湊的真相",
+    ending_delayed: "03｜錯失介入時機",
+    ending_review: "04｜重新思考"
+  };
+
+  const foundEndings = new Set();
+  const foundEvidence = new Set();
+
+  let storageOK = true;
+
+  try {
+    const data = JSON.parse(
+      localStorage.getItem(key) || "{}"
+    );
+
+    for (const id of data.endings || []) {
+      if (Object.hasOwn(endings, id)) {
+        foundEndings.add(id);
+      }
+    }
+
+    for (const id of data.evidence || []) {
+      if (Object.hasOwn(EVIDENCE, id)) {
+        foundEvidence.add(id);
+      }
+    }
+
+    // 已解鎖 C 版的玩家補登結局 01
+
+    if (
+      localStorage.getItem(
+        "btl_menu_cover_stage_v1"
+      ) === "2"
+    ) {
+      foundEndings.add("ending_good");
+    }
+
+  } catch (error) {
+    storageOK = false;
+  }
+
+
+  // 收藏存檔
+
+  function saveCollection() {
+    try {
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          endings: [...foundEndings],
+          evidence: [...foundEvidence]
+        })
+      );
+
+      storageOK = true;
+
+    } catch (error) {
+      storageOK = false;
+      console.warn("收藏儲存失敗", error);
+    }
+  }
+
+
+  // 記錄已取得資料
+
+  function record(data) {
+    if (!data) return;
+
+    const before =
+      foundEndings.size + foundEvidence.size;
+
+    if (Object.hasOwn(endings, data.scene)) {
+      foundEndings.add(data.scene);
+    }
+
+    for (const id of data.evidence || []) {
+      if (Object.hasOwn(EVIDENCE, id)) {
+        foundEvidence.add(id);
+      }
+    }
+
+    if (
+      before !==
+      foundEndings.size + foundEvidence.size
+    ) {
+      saveCollection();
+    }
+  }
+
+
+  // 自動登記結局
+
+  const oldShowScene = showScene;
+
+  showScene = function (...args) {
+    oldShowScene(...args);
+    record(state);
+  };
+
+
+  // 自動登記線索
+
+  const oldCollectEvidence = collectEvidence;
+
+  collectEvidence = function (...args) {
+    oldCollectEvidence(...args);
+    record(state);
+  };
+
+
+  // 補登現有存檔
+
+  record(readSave());
+  saveCollection();
+
+
+  // 建立畫面元素
+
+  const make = (tag, text) => {
+    const el = document.createElement(tag);
+
+    if (text !== undefined) {
+      el.textContent = text;
+    }
+
+    return el;
+  };
+
+
+  // 主選單按鈕
+
+  const menuButton = make("button");
+
+  menuButton.id = "collection-btn";
+  menuButton.type = "button";
+  menuButton.className = "action-btn";
+
+  menuButton.append(
+    make("span", "04"),
+    document.createTextNode("調查紀錄"),
+    make("span", "→")
+  );
+
+  nav.append(menuButton);
+
+
+  // 調查紀錄視窗
+
+  const dialog = make("dialog");
+
+  dialog.id = "btl-collection-dialog";
+
+  dialog.setAttribute(
+    "aria-labelledby",
+    "btl-collection-heading"
+  );
+
+  const heading = make("h2", "調查紀錄");
+  heading.id = "btl-collection-heading";
+
+  const close = make("button", "關閉 ×");
+  close.type = "button";
+
+  const header = make("div");
+  header.className = "collection-header";
+  header.append(heading, close);
+
+  const tabs = make("div");
+  tabs.className = "collection-tabs";
+
+  const endingTab = make("button");
+  const evidenceTab = make("button");
+
+  endingTab.type = evidenceTab.type = "button";
+
+  tabs.append(endingTab, evidenceTab);
+
+  const info = make("p");
+  const list = make("div");
+
+  list.className = "collection-list";
+
+  dialog.append(header, tabs, info, list);
+
+  document.body.append(dialog);
+
+  let selected = "endings";
+
+
+  // 更新收藏內容
+
+  function render() {
+
+    const current = new Set(
+      readSave()?.evidence || []
+    );
+
+    const total = Object.keys(EVIDENCE).length;
+
+    endingTab.textContent =
+      "結局 " + foundEndings.size + "/4";
+
+    evidenceTab.textContent =
+      "線索 " + foundEvidence.size + "/" + total;
+
+    endingTab.setAttribute(
+      "aria-pressed",
+      String(selected === "endings")
+    );
+
+    evidenceTab.setAttribute(
+      "aria-pressed",
+      String(selected === "evidence")
+    );
+
+    list.replaceChildren();
+
+
+    function card(title, detail, unlocked) {
+
+      const el = make("article");
+
+      el.className =
+        unlocked ? "unlocked" : "locked";
+
+      el.append(
+        make("strong", title),
+        make("p", detail)
+      );
+
+      list.append(el);
+    }
+
+
+    if (selected === "endings") {
+
+      info.textContent =
+        "已解鎖的結局會保留在收藏中。";
+
+      Object.entries(endings).forEach(
+        ([id, title]) => {
+
+          const unlocked = foundEndings.has(id);
+
+          card(
+            unlocked
+              ? "ENDING " + title
+              : "ENDING " + title.slice(0, 2),
+
+            unlocked ? "已解鎖" : "尚未解鎖",
+
+            unlocked
+          );
+        }
+      );
+
+    } else {
+
+      info.textContent =
+        "歷次取得的線索；本次存檔已有 " +
+        current.size +
+        " 項。收藏不會補入本次案件。";
+
+      Object.entries(EVIDENCE).forEach(
+        ([id, item]) => {
+
+          const unlocked = foundEvidence.has(id);
+
+          const fileNo = item.title
+            .split(" ")
+            .slice(0, 2)
+            .join(" ");
+
+          card(
+            unlocked ? item.title : fileNo,
+
+            unlocked
+              ? (
+                  current.has(id)
+                    ? "本次已取得｜"
+                    : "曾經取得｜"
+                ) + item.description
+              : "尚未取得",
+
+            unlocked
+          );
+        }
+      );
+    }
+
+    if (!storageOK) {
+      info.textContent +=
+        "（目前無法持久儲存收藏）";
+    }
+  }
+
+
+  // 按鈕操作
+
+  endingTab.addEventListener("click", () => {
+    selected = "endings";
+    render();
+  });
+
+  evidenceTab.addEventListener("click", () => {
+    selected = "evidence";
+    render();
+  });
+
+  menuButton.addEventListener("click", () => {
+    record(readSave());
+    selected = "endings";
+    render();
+    dialog.showModal();
+  });
+
+  close.addEventListener("click", () => {
+    dialog.close();
+  });
+
+  dialog.addEventListener("close", () => {
+    menuButton.focus();
+  });
+
+
+  // 收藏視窗專屬樣式
+
+  const style = make("style", `
+
+    #btl-collection-dialog {
+      box-sizing: border-box;
+      width: min(760px, calc(100vw - 28px));
+      max-height: 85vh;
+      margin: auto;
+      padding: 24px;
+      color: #e2e9ef;
+      background: #101d2c;
+      border: 1px solid #56756f;
+      border-radius: 10px;
+      overflow: auto;
+      font: inherit;
+    }
+
+    #btl-collection-dialog::backdrop {
+      background: #050b13bf;
+    }
+
+    #btl-collection-dialog .collection-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    #btl-collection-dialog h2 {
+      margin: 0;
+      color: #a8dfce;
+    }
+
+    #btl-collection-dialog button {
+      color: #e2e9ef;
+      border: 1px solid #456276;
+      border-radius: 5px;
+      background: #192c3c;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+
+    #btl-collection-dialog button[aria-pressed="true"] {
+      border-color: #a8dfce;
+      background: #294b50;
+    }
+
+    #btl-collection-dialog .collection-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    #btl-collection-dialog .collection-list {
+      display: grid;
+      gap: 10px;
+    }
+
+    #btl-collection-dialog article {
+      border: 1px solid #385465;
+      border-radius: 6px;
+      padding: 14px;
+      background: #182a39;
+      overflow-wrap: anywhere;
+    }
+
+    #btl-collection-dialog article.unlocked strong {
+      color: #a8dfce;
+    }
+
+    #btl-collection-dialog article.locked {
+      color: #a1aab6;
+    }
+
+    #btl-collection-dialog p {
+      margin: 8px 0;
+      line-height: 1.65;
+    }
+
+  `);
+
+  document.head.append(style);
+
+})();
