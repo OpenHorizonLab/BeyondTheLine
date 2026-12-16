@@ -5001,19 +5001,20 @@ function evaluateReport(report) {
   /* 判斷章節進度 */
 
   function checkChapter(sceneId) {
+  const scene = STORY[sceneId];
+  if (!scene) return;
 
-    const scene = STORY[sceneId];
-
-    if (!scene) return;
-
-    if (
-      /^第[二三四五]章/.test(scene.chapter) ||
-      scene.ending
-    ) {
-      unlock(1);
-    }
-
+  // 解鎖 ENDING 01 時，立即解鎖 C 版
+  if (sceneId === "ending_good") {
+    unlock(2);
+    return;
   }
+
+  // 進入第二章後，解鎖 B 版
+  if (/^第[二三四五]章/.test(scene.chapter) || scene.ending) {
+    unlock(1);
+  }
+}
 
   /* 判斷封面解鎖條件 */
 
